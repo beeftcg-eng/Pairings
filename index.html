@@ -8,7 +8,7 @@
      changes, so after editing this file run `npm run csp` in tests/ (tests/csp.test.js fails
      until you do). Talking to a new outside service means adding it to connect-src here, and
      a Supabase URL in config.js that is not *.supabase.co would need adding too. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/ https://accounts.google.com/gsi/ 'sha256-mwev3x6rj8Z6xJeTClwt0acfTr2DblDzxaLZzn8DsH4=' 'sha256-Vfwkzscco8UBFX+xJV5hpnHLjKClpwao4/lOsz2KTbo=' 'sha256-ssHUcC/vQoXBOx60zrIONVhQlC26XrueulN4GE5G5l0=' 'sha256-WM8IwcU2W832QRQHl2qUfui4/YnvulKkZzU69lXF/Zw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.riftcodex.com https://www.optcgapi.com https://api.scryfall.com https://api.pokemontcg.io https://api.bandai-tcg-plus.com https://api.tabletop.wizards.com https://api.pwnedpasswords.com https://nominatim.openstreetmap.org https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/ https://accounts.google.com/gsi/ 'sha256-mwev3x6rj8Z6xJeTClwt0acfTr2DblDzxaLZzn8DsH4=' 'sha256-Vfwkzscco8UBFX+xJV5hpnHLjKClpwao4/lOsz2KTbo=' 'sha256-g8zU3weDkPJTyNtEeZTR6jKtrws9WLQa65UQ3PYehjw=' 'sha256-WM8IwcU2W832QRQHl2qUfui4/YnvulKkZzU69lXF/Zw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.riftcodex.com https://www.optcgapi.com https://api.scryfall.com https://api.pokemontcg.io https://api.bandai-tcg-plus.com https://api.tabletop.wizards.com https://api.pwnedpasswords.com https://nominatim.openstreetmap.org https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"/>
 <title>Pairings — TCG Tournament Tracker</title>
 <!-- Link previews (Discord, iMessage, WhatsApp, X...). Those bots don't run JavaScript,
      so this is the same card for every link to the site. og-image.png is 1200×630. -->
@@ -486,7 +486,7 @@
   const VAPID_PUBLIC_KEY = CFG.VAPID_PUBLIC_KEY || 'BOZU4eZ0JCuAnFXlLzsjUJ1gUYaXLD_LLnJ032FRE7SZVA1VtHg1Qz6tKoKdldRsiiVrbzH4UUxAcqO9F_EU3_o';
   const GOOGLE_CLIENT_ID = CFG.GOOGLE_CLIENT_ID || 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
   const DONATION_URL = CFG.DONATION_URL || '';
-  const APP_VERSION = '1.42.1'; // bumped each time this file is updated — check this in Account to confirm a deploy actually landed
+  const APP_VERSION = '1.43.0'; // bumped each time this file is updated — check this in Account to confirm a deploy actually landed
   const TURNZERO_URL = 'https://turn-zero-nine.vercel.app/';
   // Beef's Brewhouse (the deckbuilder) keeps its decks in a different Supabase project with its own
   // accounts (it shares Pawmodoro's). Public anon key, like ours; config.js may override both.
@@ -2082,27 +2082,30 @@
 
   // ---------- Supabase data layer ----------
   let profileLoaded = false;
+  const blankProfile = ()=> ({ id: session.user.id, email: session.user.email, display_name:'', username:'', home_city:'', home_lat:null, home_lng:null, onboarded:false });
   async function loadProfile(){
     try{
       // Other users can no longer read most profile columns (email, home
       // location, timezone, prefs...), so your OWN full row comes from the
       // get_my_profile function. Falls back to select * for a database that
       // hasn't run the profile-privacy SQL yet.
+      if(!(await hasLiveSession())) throw new Error('no_session');   // see fetchUserDataRow
       let res = await supabaseClient.rpc('get_my_profile').maybeSingle();
       if(res.error && (res.error.code === 'PGRST202' || res.error.code === '42883')){
         res = await supabaseClient.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
       }
       const { data, error } = res;
       if(error) throw error;
-      profile = data || { id: session.user.id, email: session.user.email, display_name:'', username:'', home_city:'', home_lat:null, home_lng:null, onboarded:false };
+      profile = data || blankProfile();
       profileLoaded = true;
+      try{ localStorage.setItem(OFFLINE_PROFILE_PREFIX + session.user.id, JSON.stringify(profile)); }catch(e){}
     }catch(e){
       // Same reasoning as loadTournaments: a failed load must not become a
       // blank profile that then gets saved over the real one. Keep whatever
       // we already had and block profile writes until a load succeeds.
       profileLoaded = false;
       console.error('loadProfile failed:', e);
-      if(!profile) profile = { id: session.user.id, email: session.user.email, display_name:'', username:'', home_city:'', home_lat:null, home_lng:null, onboarded:false };
+      if(!profile) profile = readOfflineProfile() || blankProfile();
     }
     currentLang = (profile.language === 'es') ? 'es' : 'en';
   }
@@ -2327,7 +2330,7 @@
   }
   function scheduleSync(delay){
     clearTimeout(syncTimer);
-    if(hasPending()) syncTimer = setTimeout(()=>{ syncPending(); }, delay == null ? SYNC_RETRY_MS : delay);
+    if(hasPending() || offlineMode) syncTimer = setTimeout(()=>{ reconnect(); }, delay == null ? SYNC_RETRY_MS : delay);
   }
 
   // Last successfully loaded events/decks, kept in localStorage purely so the
@@ -2344,6 +2347,30 @@
       return raw ? JSON.parse(raw) : null;
     }catch(e){ return null; }
   }
+  // Your own profile as last loaded (name, language, time zone), so the app looks right when it opens
+  // offline. Shown only: profileLoaded stays false, which blocks writing it back. The key starts with
+  // OFFLINE_CACHE_PREFIX, so signing out clears it too.
+  const OFFLINE_PROFILE_PREFIX = OFFLINE_CACHE_PREFIX + 'profile:';
+  function readOfflineProfile(){
+    try{
+      const p = JSON.parse(localStorage.getItem(OFFLINE_PROFILE_PREFIX + session.user.id) || 'null');
+      return p && p.id === session.user.id ? p : null;
+    }catch(e){ return null; }
+  }
+  // The sign-in kept on this device. supabase-js answers "no session" both when you are signed out and
+  // when the hourly token has expired and can't be renewed for lack of a connection, but it deletes
+  // this entry only in the first case. So while it is here, you are still signed in.
+  function keptSession(){
+    try{
+      const key = supabaseClient.auth.storageKey || 'sb-' + new URL(SUPABASE_URL).hostname.split('.')[0] + '-auth-token';
+      const s = JSON.parse(localStorage.getItem(key) || 'null');
+      return s && s.refresh_token && s.user && s.user.id ? s : null;
+    }catch(e){ return null; }
+  }
+  async function hasLiveSession(){
+    const { data } = await supabaseClient.auth.getSession();
+    return !!(data && data.session);
+  }
   function clearOfflineCache(){
     try{
       Object.keys(localStorage).filter(k=>k.startsWith(OFFLINE_CACHE_PREFIX)).forEach(k=>localStorage.removeItem(k));
@@ -2353,6 +2380,9 @@
   // Newest column set first; an older database (SQL not run yet) errors on a missing column and
   // we retry with fewer, so the app works whichever order things were deployed.
   async function fetchUserDataRow(){
+    // Without a live token this would run as an anonymous visitor and could come back empty, which looks
+    // just like "you have no events". (Happens when the sign-in couldn't be renewed: see keptSession.)
+    if(!(await hasLiveSession())) return { res: { data: null, error: { message: 'no_session' } }, supported: deletedSupported, version: userDataVersion };
     const COLUMN_SETS = ['tournaments, decks, version, deleted', 'tournaments, decks, version', 'tournaments, decks'];
     let res, used = 0;
     for(; used < COLUMN_SETS.length; used++){
@@ -2398,27 +2428,29 @@
       // server copy with an empty list.
       userDataLoaded = false;
       console.error('loadTournaments failed:', e);
-      const cached = (!tournaments.length && !decks.length) ? readOfflineCache() : null;
-      if(cached && Array.isArray(cached.tournaments)){
-        deleted = normalizeDeleted(cached.deleted);
-        tournaments = dropDeleted('tournaments', cached.tournaments);
-        decks = dropDeleted('decks', Array.isArray(cached.decks) ? cached.decks : []);
-        // Resume from the local copy. Edits are allowed and queued: they are merged into the
-        // server's copy (three-way) when the connection comes back.
-        baseSnapshot = cached.base && typeof cached.base === 'object' ? { tournaments: cached.base.tournaments || [], decks: cached.base.decks || [] }
-                                                                       : { tournaments: cloneJSON(tournaments), decks: cloneJSON(decks) };
-        userDataVersion = typeof cached.version === 'number' ? cached.version : null;
-        deletedSupported = !!cached.deletedSupported;
-        pendingSync.tournaments = !!(cached.dirty && cached.dirty.tournaments);
-        pendingSync.decks = !!(cached.dirty && cached.dirty.decks);
-        offlineMode = true;
-        scheduleSync();
-        updateSyncPill();
-        showToast(tr('offlineShowingCopy'));
-      } else {
-        showToast(tr('xCouldNotLoadYourData'));
-      }
+      if((tournaments.length || decks.length) || !openLocalCopy()) showToast(tr('xCouldNotLoadYourData'));
     }
+  }
+
+  // Shows the copy kept on this device. Edits are allowed and queued: they are merged into the
+  // server's copy (three-way) when the connection comes back. False if there is no copy.
+  function openLocalCopy(){
+    const cached = readOfflineCache();
+    if(!cached || !Array.isArray(cached.tournaments)) return false;
+    deleted = normalizeDeleted(cached.deleted);
+    tournaments = dropDeleted('tournaments', cached.tournaments);
+    decks = dropDeleted('decks', Array.isArray(cached.decks) ? cached.decks : []);
+    baseSnapshot = cached.base && typeof cached.base === 'object' ? { tournaments: cached.base.tournaments || [], decks: cached.base.decks || [] }
+                                                                   : { tournaments: cloneJSON(tournaments), decks: cloneJSON(decks) };
+    userDataVersion = typeof cached.version === 'number' ? cached.version : null;
+    deletedSupported = !!cached.deletedSupported;
+    pendingSync.tournaments = !!(cached.dirty && cached.dirty.tournaments);
+    pendingSync.decks = !!(cached.dirty && cached.dirty.decks);
+    offlineMode = true;
+    scheduleSync();
+    updateSyncPill();
+    showToast(tr('offlineShowingCopy'));
+    return true;
   }
 
   // Saves are serialized: two overlapping saves would both carry the same
@@ -2533,6 +2565,24 @@
       syncing = false;
       updateSyncPill();
       scheduleSync();
+    }
+  }
+  // Back online, back to the tab, or the retry timer. If the app opened from the local copy, everything
+  // else (profile, friends, notifications) is missing too, so once the server answers it all loads as in
+  // a normal start; loadTournaments folds the queued changes in. Otherwise only the queue is sent.
+  let reconnecting = false;
+  async function reconnect(){
+    if(!session || reconnecting) return;
+    if(!offlineMode && userDataLoaded) return syncPending();
+    reconnecting = true;
+    try{
+      const { res } = await fetchUserDataRow();
+      if(!res.error && session && (offlineMode || !userDataLoaded)) await bootstrapApp();
+    }catch(e){
+      console.error('sync failed:', e);
+    }finally{
+      reconnecting = false;
+      scheduleSync(hasPending() && !offlineMode ? 0 : undefined);
     }
   }
   function saveTournaments(){ return persistUserData(['tournaments']); }
@@ -11996,6 +12046,19 @@
     openBracketViewModal(id);
   }
 
+  // Who is signed in, without waiting on a dead connection: renewing an expired token is retried for
+  // about 25 seconds before supabase-js gives up. offline: true means start from the local copy.
+  async function startSession(){
+    const live = supabaseClient.auth.getSession().then(r=>(r.data && r.data.session) || null, ()=>null);
+    const kept = keptSession();
+    // Nothing kept, or an emailed link is signing someone in: only the real answer will do.
+    if(!kept || recoveryPending || /access_token=/.test(window.location.hash)) return { session: await live, offline: false };
+    if(navigator.onLine === false) return { session: kept, offline: true };
+    const s = await Promise.race([live, new Promise(r=>setTimeout(()=>r(null), 5000))]);
+    if(s) return { session: s, offline: false };
+    return keptSession() ? { session: kept, offline: true } : { session: null, offline: false };
+  }
+
   (async ()=>{
     registerServiceWorker();
     // Decide the language first: the public store page is shown to people who are not signed in,
@@ -12015,21 +12078,30 @@
       await renderBracketDisplay(publicParams.get('display').toLowerCase());
       return;
     }
-    const { data: { session: s } } = await supabaseClient.auth.getSession();
-    session = s;
+    const start = await startSession();
+    session = start.session;
     // The auth tokens in the address bar are spent now; don't leave them in the URL/history.
     if(window.location.hash && (recoveryPending || emailLinkError)){
       try{ history.replaceState(history.state, '', window.location.pathname + window.location.search); }catch(e){}
     }
     if(session && recoveryPending) renderSetNewPassword();
+    else if(session && start.offline && readOfflineCache()){
+      profile = readOfflineProfile() || blankProfile();   // profileLoaded stays false: shown, never saved back
+      currentLang = (profile.language === 'es') ? 'es' : 'en';
+      if(openLocalCopy()) render(); else await bootstrapApp();
+    }
     else if(session) await bootstrapApp();
     else { renderAuth(hasPendingShare() ? 'signup' : 'signin'); if(emailLinkError) showToast(tr('emailLinkExpired')); if(pendingBracket) openPendingBracket(false); }
     // Try to send queued changes as soon as the connection or the tab comes back.
-    window.addEventListener('online', ()=>{ syncPending(); });
-    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) syncPending(); });
+    window.addEventListener('online', ()=>{ reconnect(); });
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) reconnect(); });
     supabaseClient.auth.onAuthStateChange((event, sess)=>{
+      // "No session" only because the token couldn't be renewed offline: still signed in. Treating it as
+      // a sign-out would erase the copy on this device, with any changes not sent yet.
+      if(!sess && event !== 'SIGNED_OUT' && session && keptSession()) return;
       const hadSession = !!session;
       session = sess;
+      if(event === 'TOKEN_REFRESHED' && offlineMode) setTimeout(reconnect, 0);   // the server answers again
       // PASSWORD_RECOVERY can arrive here instead of (or as well as) the hash check above.
       if(event === 'PASSWORD_RECOVERY' && sess){
         recoveryPending = true;
