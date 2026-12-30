@@ -8,7 +8,7 @@
      changes, so after editing this file run `npm run csp` in tests/ (tests/csp.test.js fails
      until you do). Talking to a new outside service means adding it to connect-src here, and
      a Supabase URL in config.js that is not *.supabase.co would need adding too. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/ https://accounts.google.com/gsi/ 'sha256-mwev3x6rj8Z6xJeTClwt0acfTr2DblDzxaLZzn8DsH4=' 'sha256-Vfwkzscco8UBFX+xJV5hpnHLjKClpwao4/lOsz2KTbo=' 'sha256-O9T9iaAxbhdP/jE1n2XwlPITjwTLcpruoDs0C5MsjX4=' 'sha256-WM8IwcU2W832QRQHl2qUfui4/YnvulKkZzU69lXF/Zw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.riftcodex.com https://www.optcgapi.com https://api.scryfall.com https://api.pokemontcg.io https://api.bandai-tcg-plus.com https://api.tabletop.wizards.com https://api.pwnedpasswords.com https://nominatim.openstreetmap.org https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/ https://accounts.google.com/gsi/ 'sha256-mwev3x6rj8Z6xJeTClwt0acfTr2DblDzxaLZzn8DsH4=' 'sha256-Vfwkzscco8UBFX+xJV5hpnHLjKClpwao4/lOsz2KTbo=' 'sha256-ssHUcC/vQoXBOx60zrIONVhQlC26XrueulN4GE5G5l0=' 'sha256-WM8IwcU2W832QRQHl2qUfui4/YnvulKkZzU69lXF/Zw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.riftcodex.com https://www.optcgapi.com https://api.scryfall.com https://api.pokemontcg.io https://api.bandai-tcg-plus.com https://api.tabletop.wizards.com https://api.pwnedpasswords.com https://nominatim.openstreetmap.org https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"/>
 <title>Pairings — TCG Tournament Tracker</title>
 <!-- Link previews (Discord, iMessage, WhatsApp, X...). Those bots don't run JavaScript,
      so this is the same card for every link to the site. og-image.png is 1200×630. -->
@@ -486,7 +486,7 @@
   const VAPID_PUBLIC_KEY = CFG.VAPID_PUBLIC_KEY || 'BOZU4eZ0JCuAnFXlLzsjUJ1gUYaXLD_LLnJ032FRE7SZVA1VtHg1Qz6tKoKdldRsiiVrbzH4UUxAcqO9F_EU3_o';
   const GOOGLE_CLIENT_ID = CFG.GOOGLE_CLIENT_ID || 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
   const DONATION_URL = CFG.DONATION_URL || '';
-  const APP_VERSION = '1.42.0'; // bumped each time this file is updated — check this in Account to confirm a deploy actually landed
+  const APP_VERSION = '1.42.1'; // bumped each time this file is updated — check this in Account to confirm a deploy actually landed
   const TURNZERO_URL = 'https://turn-zero-nine.vercel.app/';
   // Beef's Brewhouse (the deckbuilder) keeps its decks in a different Supabase project with its own
   // accounts (it shares Pawmodoro's). Public anon key, like ours; config.js may override both.
@@ -551,7 +551,7 @@
       if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || '')) pendingCheckin = id.toLowerCase();
       qs.delete('checkin');
       const rest = qs.toString();
-      history.replaceState(null, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
+      history.replaceState(history.state, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
     }
   }catch(e){}
   // A bracket link: /?bracket=<id> (anyone), plus &p=<token> on a guest's own link. Only a UUID and a
@@ -568,7 +568,7 @@
     if(qs.has('p')){
       qs.delete('p');
       const rest = qs.toString();
-      history.replaceState(null, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
+      history.replaceState(history.state, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
     }
   }catch(e){}
   try{
@@ -577,7 +577,7 @@
       if(isOpenTarget(qs.get('open'))) pendingOpen = qs.get('open');
       qs.delete('open');   // don't leave it in the address bar / bookmarks
       const rest = qs.toString();
-      history.replaceState(null, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
+      history.replaceState(history.state, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
     }
   }catch(e){}
   const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -1266,7 +1266,7 @@
       if(pendingShareCode){ try{ localStorage.setItem(PENDING_SHARE_KEY, JSON.stringify({ code: pendingShareCode, at: Date.now() })); }catch(_){} }
       const url = new URL(window.location.href);
       url.searchParams.delete('share');
-      window.history.replaceState({}, '', url.toString());
+      window.history.replaceState(history.state, '', url.toString());
     }
     // ?follow=<store follow code> (the public store page's button, and the store poster's QR
     // via that page): kept on the device for a day so it survives signing up, where the
@@ -1278,14 +1278,14 @@
       }
       const url3 = new URL(window.location.href);
       url3.searchParams.delete('follow');
-      window.history.replaceState({}, '', url3.toString());
+      window.history.replaceState(history.state, '', url3.toString());
     }
     const pg = params.get('joinpg');
     if(pg){
       pendingPlaygroupCode = pg.toUpperCase();
       const url2 = new URL(window.location.href);
       url2.searchParams.delete('joinpg');
-      window.history.replaceState({}, '', url2.toString());
+      window.history.replaceState(history.state, '', url2.toString());
     }
   })();
 
@@ -1793,6 +1793,37 @@
     const overlays = document.querySelectorAll('.overlay');
     if(overlays.length) moveFocusIntoDialog(overlays[overlays.length - 1]);
   }).observe(document.body, { childList:true, subtree:true });
+
+  // ---------- Back button ----------
+  // The phone's Back button (or swipe) closes the dialog on top, like its ✕, and only leaves the app when
+  // none is open. Each open dialog has one browser history entry, so a Back uses one up; a dialog closed
+  // any other way takes its entry back out. Entries hold only their depth. Dialogs are always `.overlay`
+  // children of <body>, so new ones get this for free.
+  (function closeDialogsWithBack(){
+    const depthNow = () => (history.state && history.state.dialogs) || 0;
+    const open = () => document.querySelectorAll('.overlay');
+    let trimming = false;   // waiting for our own history.go() to land: its popstate isn't the Back button
+    let depth = depthNow(); // after a reload the old entries are still there: the first sync drops them
+    let timer = null;
+    function sync(){
+      if(trimming) return;
+      const wanted = open().length;
+      depth = depthNow();
+      if(wanted < depth){ trimming = true; history.go(wanted - depth); }
+      else while(depth < wanted) history.pushState({ dialogs: ++depth }, '');
+    }
+    // One dialog often replaces another (a menu opens a page): wait a moment, so that counts as one.
+    function later(){ clearTimeout(timer); timer = setTimeout(sync, 60); }
+    window.addEventListener('popstate', ()=>{
+      const before = depth;
+      depth = depthNow();
+      if(trimming) trimming = false;
+      else if(depth < before){ const all = open(); if(all.length) all[all.length - 1].remove(); }
+      later();
+    });
+    new MutationObserver(later).observe(document.body, { childList:true });
+    later();
+  })();
 
   function showToast(msg){
     document.querySelectorAll('.toast').forEach(t=>t.remove());
@@ -11988,7 +12019,7 @@
     session = s;
     // The auth tokens in the address bar are spent now; don't leave them in the URL/history.
     if(window.location.hash && (recoveryPending || emailLinkError)){
-      try{ history.replaceState(null, '', window.location.pathname + window.location.search); }catch(e){}
+      try{ history.replaceState(history.state, '', window.location.pathname + window.location.search); }catch(e){}
     }
     if(session && recoveryPending) renderSetNewPassword();
     else if(session) await bootstrapApp();
